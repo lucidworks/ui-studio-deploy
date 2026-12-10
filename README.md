@@ -394,3 +394,33 @@ history — reuse an existing `docker login` instead where you can:
 
 Leave `imagePullSecretName` blank if your own registry allows anonymous pulls from inside the
 cluster — Lucidworks' public registry already does, which is why it needs no secret by default.
+
+## Air-gapped install (optional)
+
+Everything above assumes your cluster can reach *some* registry — Lucidworks' public one by
+default, or your own (see "Using your own registry" above). If your environment genuinely has no
+network path to any registry at all, ask Lucidworks for an air-gapped bundle instead.
+
+The bundle is a directory containing every image as a `.tar` file, a manifest
+(`image-manifest.tsv`), and the packaged chart — delivered to you via whatever side channel you and
+Lucidworks already use (physical media, a one-way transfer gateway), never a download link: if you
+could reach a link, you could reach a registry directly instead, and wouldn't need this path.
+
+To use it:
+
+1. Authenticate `docker` (or `podman`) against your own internal registry yourself — the bundle's
+   own `import-images.sh` never handles registry credentials, only the target prefix.
+2. From inside the bundle directory, run:
+
+   ```bash
+   ./import-images.sh --registry your.registry.local:5000
+   ```
+
+   (or copy `registry.values.yaml.example` to `registry.values.yaml` inside the bundle first and
+   run `./import-images.sh` with no arguments — it reads the prefix from there instead.)
+3. Once every image is pushed, install exactly as in "Using your own registry" above, pointing
+   `imageRegistry` at that same prefix.
+
+**Known gap:** each tar's checksum in the manifest guards against corruption in transit (a damaged
+copy, a bit flip on physical media), not against deliberate tampering — the manifest travels
+unsigned, in the same bundle as the tars it describes.
