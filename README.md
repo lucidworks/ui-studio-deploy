@@ -265,13 +265,59 @@ the field), rather than save a half-configured row.
    kubectl rollout restart deploy/self-hosted-ui-studio-ui-studio-auth
    ```
 
-Verified live end to end against a fake (non-functional) IdP: seeding correctly sets
-`composition_sso_config.enabled`/`sso_type=OIDC`, and an unauthenticated request to the composition
-now `302`s through the local `/oauth2/authorization/{compositionId}` kickoff endpoint to the real
-external `authorization-uri`, with the correct `client_id`, `scope`, and `redirect_uri` — the
-request fails past that point only because the test IdP isn't real, not because of anything in this
-chart or these services. Setting `auth-enabled: false` and restarting reverts to anonymous access
-the same way.
+Verified live end to end against a real, functioning OIDC IdP: a visit to the composition
+redirects all the way to the IdP's real login page, and a successful login returns a working,
+authenticated session. Setting `auth-enabled: false` and restarting reverts to anonymous access the
+same way.
+
+**What this does and doesn't prove for your own IdP (ADFS, Okta, etc.):** the redirect/callback
+mechanics above are IdP-agnostic and verified end to end. Still your own responsibility to confirm:
+claim shape (see "IdP" above — `ui-studio-auth` reads exactly one configurable claim, default
+`sub`, as the user principal, and consumes no groups/roles claims anywhere), TLS/certificate trust
+if your IdP uses your own internal CA (see "Trusting a private CA" below), any IdP-specific OIDC
+quirks (scope/resource handling, token lifetime/signing defaults, logout semantics), network
+reachability from this cluster to your IdP, and any MFA/conditional-access step your IdP might
+insert into the flow.
+
+### Trusting a private CA (optional)
+
+If your IdP (or your Fusion instance, or any other HTTPS endpoint named in `environment.yaml`) is
+signed by your own internal/corporate CA rather than a publicly-trusted one, `ui-studio-api`,
+`ui-studio-auth`, and `fusion-bridge` will each fail to connect to it with a `PKIX path building
+failed` error — their JVMs only trust the stock public CAs by default.
+
+To fix this, add your CA certificate (PEM-encoded) to `secrets.values.yaml` under a key of your
+choosing, then point `global.customCaSecretKey` at it:
+
+```yaml
+# secrets.values.yaml
+secrets:
+  idp-ca-cert: |
+    -----BEGIN CERTIFICATE-----
+    ...
+    -----END CERTIFICATE-----
+```
+
+```bash
+helm upgrade --install self-hosted-ui-studio ./self-hosted-ui-studio-*.tgz \
+  -f secrets.values.yaml \
+  --set global.customCaSecretKey=idp-ca-cert \
+  # ... your other usual flags
+```
+
+Each service clones its own JVM's stock public-CA truststore and adds this certificate to the
+clone — your IdP's connection starts trusting it, and every other HTTPS call these services make
+keeps working exactly as before.
+
+Two things to know before you rely on this:
+- **If your certificate chains through an intermediate CA** (common in real enterprise PKI), supply
+  the **full chain** here — the intermediate certificate(s) as well as the root — as concatenated
+  PEM blocks in this one value. A root-only certificate will not resolve the chain for a
+  leaf certificate signed by an intermediate.
+- **If your CA is ever rotated/re-signed**, updating this secret alone is not enough — each
+  service's truststore is built once, by an initContainer, when its pod starts. Update the secret,
+  then restart every service (`kubectl rollout restart deploy/<release>-ui-studio-api
+  deploy/<release>-ui-studio-auth deploy/<release>-fusion-bridge`) to rebuild it.
 
 ## 1b. Logo and favicon (optional)
 
