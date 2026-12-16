@@ -52,8 +52,11 @@ below if that's not an option.
 This chart does not run Postgres itself — point `db.url`/`db.username` in `environment.yaml` and
 `db-password` in `secrets.values.yaml` at your own externally-managed instance (a managed cloud
 database, an existing on-prem Postgres, etc.). `ui-studio-api`/`ui-studio-auth`/`fusion-bridge` each
-use their own schema (`app_studio_api`/`app_studio_auth`/`public` for fusion-bridge) on the same
-instance, created automatically on first start.
+use their own schema (`app_studio_api`/`app_studio_auth`/`fusion_bridge`) on the same instance,
+created automatically on first start — none of the three uses `public`. A role that can create
+schemas (the one Postgres privilege this chart requires) is sufficient for all three: each service
+creates its own new schema on demand, which needs no privilege on the pre-existing `public` schema
+specifically.
 
 Locking the instance down — network access, encryption at rest, backups, the DB role's actual
 privileges — is your own responsibility. pgjdbc's default `sslmode=prefer` falls back to plaintext
