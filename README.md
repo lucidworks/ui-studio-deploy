@@ -83,7 +83,7 @@ automatically — no extra configuration beyond pointing `db.url` at the one sha
 | ui-studio-api | 8082 | `0.0.0.0`     | nginx's pods only, via its own `NetworkPolicy` |
 | fusion-bridge  | 8083 | `0.0.0.0`     | ui-studio-api's pods only, via its own `NetworkPolicy` — **not** reachable from nginx |
 | ui-studio-customer-ui | 9000 | `0.0.0.0` | nginx's pods only, via its own `NetworkPolicy` |
-| management (the three Java services) | per-service `managementPort` (8090/8091/8092 by default) | `0.0.0.0` | kubelet probes and Prometheus scrape, from anywhere in the cluster — **not** proxied by nginx |
+| management (the three Java services) | per-service `managementPort` (8090/8091/8092 by default) | `0.0.0.0` | kubelet probes only — **not** proxied by nginx, and closed to every pod unless you configure `networkPolicy.managementAccess.from` |
 
 A per-service `NetworkPolicy` (`templates/networkpolicy.yaml`, `values.yaml`'s
 `networkPolicy.enabled`, default `true`) restricts each service's main port to the one caller that
@@ -95,11 +95,13 @@ no-op, not an error, and there is no fallback protection in that case. `ui-studi
 reach these Services directly can forge those headers and impersonate any user/customer — this
 policy is the only thing stopping that.
 
-**Why the management ports can't be restricted the same way.** kubelet issues HTTP probes against
-the pod IP, and Prometheus scrapes `/actuator/prometheus` from outside the pod — neither is
-reliably selectable by label/namespace across every CNI, so a specific `from:` would risk breaking
-health checks. Actuator carries only health/metrics, not the render API or any auth-sensitive path,
-so leaving it reachable cluster-wide is an accepted trade-off.
+**Management ports are closed to every pod by default too.** We tested this directly: a
+liveness/readiness-probed pod stayed healthy under a NetworkPolicy that blocked every other pod,
+because kubelet's own probe traffic bypasses NetworkPolicy regardless of what it allows — so
+closing this port costs nothing for health checks. If you run an in-cluster Prometheus, its
+scrape traffic is ordinary pod-to-pod traffic and does need an explicit rule: set
+`networkPolicy.managementAccess.from` to its pod/namespace selector (see `values.yaml`'s
+comment). Left at its empty default, no pod at all can reach these ports.
 
 ## External TLS-terminating LB/Ingress (required)
 
