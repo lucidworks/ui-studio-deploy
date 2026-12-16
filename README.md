@@ -110,6 +110,12 @@ an existing Ingress controller, `MetalLB`, or nothing at all) for this chart to 
 mechanism. Point whatever you already have at this Service's port 80, terminating TLS there — nginx
 itself only ever speaks plain HTTP.
 
+**Your LB must set the `X-Forwarded-Proto` header itself, overwriting any value already on the
+request, not just passing one through.** `ui-studio-api`/`ui-studio-auth` trust it as-is to decide
+the sign-in redirect's scheme and the session cookie's security flag. Make nginx reachable only
+through that LB — a client reaching it directly could forge the header to affect those two things.
+We've tested this directly: it does not let a request skip signing in.
+
 ## The Nginx auth gate
 
 Nginx is the **only** entry point exposed outside the cluster, and it's also what stands between the
