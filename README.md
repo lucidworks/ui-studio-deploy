@@ -104,7 +104,9 @@ because kubelet's own probe traffic bypasses NetworkPolicy regardless of what it
 closing this port costs nothing for health checks. If you run an in-cluster Prometheus, its
 scrape traffic is ordinary pod-to-pod traffic and does need an explicit rule: set
 `networkPolicy.managementAccess.from` to its pod/namespace selector (see `values.yaml`'s
-comment). Left at its empty default, no pod at all can reach these ports.
+comment). Left at its empty default, closed to every non-hostNetwork pod -- traffic from the
+pod's own node (kubelet, and any `hostNetwork: true` pod or process on that node) is not
+filtered by NetworkPolicy either way.
 
 ## External TLS-terminating LB/Ingress (required)
 
@@ -116,7 +118,7 @@ mechanism. Point whatever you already have at this Service's port 80, terminatin
 itself only ever speaks plain HTTP.
 
 **Your LB must set the `X-Forwarded-Proto` header itself, overwriting any value already on the
-request, not just passing one through.** `ui-studio-api`/`ui-studio-auth` trust it as-is to decide
+request, not just passing one through.** `ui-studio-auth` trusts it as-is to decide
 the sign-in redirect's scheme and the session cookie's security flag. Make nginx reachable only
 through that LB — a client reaching it directly could forge the header to affect those two things.
 We've tested this directly: it does not let a request skip signing in.
@@ -153,12 +155,10 @@ reads the customer identity it needs from `infrastructure.yaml`'s `customer.name
 by an initContainer on ui-studio-customer-ui's own Deployment), the same file `ui-studio-api`/`ui-studio-auth` already
 read it from — SaaS and self-hosted share the exact same build artifact.
 
-**Known limitation: ui-studio-customer-ui's own inline `<script>` tags are blocked by this chart's CSP.** The
-rendered config sets `script-src 'self'` with no `'unsafe-inline'` or nonce, and ui-studio-customer-ui's shell page
-includes several inline scripts of its own (early-render kickoff, a preconnect hint, a skeleton
-placeholder, and the icon stylesheet loader). Until ui-studio-customer-ui's own scripts move to an external file or
-this chart's CSP is updated to permit them via a nonce, those inline scripts will not execute in a
-self-hosted deployment.
+**CSP includes `script-src 'unsafe-inline'`, matching the production platform.** ui-studio-customer-ui's
+shell page has several inline scripts of its own (early-render kickoff, a preconnect hint, a
+skeleton placeholder, and the icon stylesheet loader), which need this to execute — the same CSP
+the production platform already serves this exact HTML with.
 
 ## 1. Create the config ConfigMap
 
