@@ -113,6 +113,18 @@ UP/DOWN on this port's `/actuator/health`, never database status or disk space -
 caller who reaches it anyway and forges an identity header -- and actuator exposure across all
 three is limited to `health`/`prometheus` only, never `env`/`beans`/`loggers`/`mappings`.
 
+## Pod Security Admission
+
+Every pod admits under Kubernetes' built-in `restricted` policy (`pod-security.kubernetes.io/enforce:
+restricted` on the namespace) -- the strictest built-in level, common on government and other
+security-conscious clusters. No container hardcodes a Unix UID either, so this also works on
+platforms that assign their own, like OpenShift's `restricted-v2` SCC. We tested both directly
+against a real cluster: a government cluster defaulting to `restricted` previously saw every
+Deployment stuck at `0/2` with zero pods ever created, and we confirmed that's fixed -- including
+running the chart's own init containers under an arbitrary UID neither this chart nor its images
+declare, matching how a platform like OpenShift would actually assign one -- not just that the
+configuration looks right on paper.
+
 ## External TLS-terminating LB/Ingress (required)
 
 **Yes, you need one.** The `self-hosted-ui-studio` Service (nginx's own) is a plain `ClusterIP` —
