@@ -108,6 +108,11 @@ comment). Left at its empty default, closed to every non-hostNetwork pod -- traf
 pod's own node (kubelet, and any `hostNetwork: true` pod or process on that node) is not
 filtered by NetworkPolicy either way.
 
+**`health`'s own detail visibility is locked down too.** All three Java services show only
+UP/DOWN on this port's `/actuator/health`, never database status or disk space -- not even to a
+caller who reaches it anyway and forges an identity header -- and actuator exposure across all
+three is limited to `health`/`prometheus` only, never `env`/`beans`/`loggers`/`mappings`.
+
 ## External TLS-terminating LB/Ingress (required)
 
 **Yes, you need one.** The `self-hosted-ui-studio` Service (nginx's own) is a plain `ClusterIP` —
