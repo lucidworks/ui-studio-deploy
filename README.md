@@ -263,11 +263,14 @@ the same as you would for the very first install.
 `environment.yaml`'s `selfhosted.auth-enabled` is the only source of truth for whether this
 composition requires login — `composition.lock.json` never carries real `authSettings` for a
 self-hosted install (see that file's own export notes). Turning it on for a composition that never
-had SSO configured on the SaaS side needs the full `selfhosted.oidc.*` block too (see
-`selfhosted-example/environment.yaml.example`: `client-id`, `issuer-uri`, `authorization-uri`,
-`token-uri`, `userinfo-uri`, `jwks-uri`, `end-session-endpoint`, `scopes` — all 8). Leaving any of
-them as a placeholder makes `ui-studio-auth` skip seeding SSO config entirely (with a warning naming
-the field), rather than save a half-configured row.
+had SSO configured on the SaaS side needs most of the `selfhosted.oidc.*` block too (see
+`selfhosted-example/environment.yaml.example`): `client-id`, `issuer-uri`, `authorization-uri`,
+`token-uri`, `userinfo-uri`, `jwks-uri`, and `scopes` are all required — leaving any of them as a
+placeholder makes `ui-studio-auth` skip seeding SSO config entirely (with a warning naming the
+field), rather than save a half-configured row. `end-session-endpoint` is the one exception: RP-
+Initiated Logout is optional per the OIDC spec, so leave it unset if your IdP doesn't have one —
+the SSO config still seeds successfully, it just won't redirect to the IdP on sign-out (falling
+back to a plain app logout instead).
 
 1. Edit `environment.yaml` — set `auth-enabled: true` and fill in `oidc.*`.
 2. Recreate the `<release>-config` ConfigMap.
