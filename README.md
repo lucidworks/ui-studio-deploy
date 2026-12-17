@@ -164,7 +164,10 @@ the production platform already serves this exact HTML with.
 
 This chart does not generate `infrastructure.yaml`/`environment.yaml`/`operations.yaml`/
 `composition.lock.json` itself — it only mounts a ConfigMap named `<release>-config` containing
-them, shared read-only across every service's Deployment:
+them, shared read-only across every service's Deployment. These come from the export zip Lucidworks
+provides, named `selfhosted-<composition-id>-v<version>.zip` — the version number is the composition
+version it was exported from, so if you've received more than one export for the same composition,
+the filename tells you which is newer without opening it.
 
 ```bash
 kubectl create configmap self-hosted-ui-studio-config \
@@ -184,6 +187,11 @@ exactly like a working install that simply has no data in it. See
 `selfhosted-example/environment.yaml.example` for the full `seeding:` block, including the
 `dry-run` option for checking a new/edited `environment.yaml`/`infrastructure.yaml` before
 committing to it.
+
+**`signal-store-api-url`** (top-level in `environment.yaml`, not under `selfhosted:` — the same flat
+shape as the Fusion instance URLs, since `ui-studio-api` reads it the same way) is only required if
+the composition uses a separate signal store application for search analytics; leave the placeholder
+if it doesn't. See `selfhosted-example/environment.yaml.example` for where it sits in the file.
 
 **`render.query-debug-enabled`** (top-level in `environment.yaml`, not under `selfhosted:` — it
 governs the same render API regardless of SaaS vs. self-hosted) defaults to `false` and should stay
