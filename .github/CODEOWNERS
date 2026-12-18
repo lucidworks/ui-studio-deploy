@@ -1,0 +1,11 @@
+# Code owners for ui-studio-deploy.
+#
+# This repository is public and is what customers receive, so every change to
+# main needs review from someone accountable for the release. Branch protection
+# on main has "require review from Code Owners" switched on; without this file
+# that setting matches no paths and enforces nothing.
+#
+# Keep this list to people who can speak for a release. Add a more specific
+# line below the catch-all if a directory needs different owners.
+
+*   @rosemerryberry @AlenaDziomina
